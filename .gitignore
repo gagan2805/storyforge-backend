@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment
+venv/
+env/
+.venv/
+.env/
+
+# Environment variables
+.env
+
+# Django
+*.sqlite3
+staticfiles/
+media/
+
+# ML checkpoints and data (usually large — store separately)
+# Store model checkpoints separately rather than in Git.
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.bin
+# data/
+
+# Logs
+*.log
+logs/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Jupyter / Colab (keep in notebooks/ for reference)
+# notebooks/*.ipynb
+
+# Test artifacts
+.coverage
+htmlcov/
+.pytest_cache/

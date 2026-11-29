@@ -1,0 +1,16 @@
+# Core
+Django>=4.2,<5.0
+djangorestframework>=3.14,<4.0
+django-cors-headers>=4.3,<5.0
+python-dotenv>=1.0,<2.0
+PyJWT>=2.8,<3.0
+
+# ML — same libraries used in the Colab notebook
+torch>=2.0
+tiktoken>=0.6
+
+# Gemini post-processing refinement
+google-generativeai>=0.8
+
+# Development server
+gunicorn>=21.2
