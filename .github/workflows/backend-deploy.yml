@@ -1,0 +1,90 @@
+name: Backend CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test and Deploy Django Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Django Tests
+        run: python manage.py test tests --settings=app.config
+
+      - name: Create Deployment Package
+        run: |
+          zip -r deployment.zip \
+            app manage.py requirements.txt Procfile checkpoints/best_model_params.pt \
+            -x '*/__pycache__/*' '*.pyc'
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Upload Deployment Package to S3
+        env:
+          EB_DEPLOYMENT_BUCKET: ${{ secrets.EB_DEPLOYMENT_BUCKET }}
+        run: |
+          aws s3 cp deployment.zip \
+            "s3://${EB_DEPLOYMENT_BUCKET}/deployments/${GITHUB_RUN_ID}.zip"
+
+      - name: Create Elastic Beanstalk Application Version
+        env:
+          EB_DEPLOYMENT_BUCKET: ${{ secrets.EB_DEPLOYMENT_BUCKET }}
+          EB_APPLICATION_NAME: ${{ secrets.EB_APPLICATION_NAME }}
+        run: |
+          aws elasticbeanstalk create-application-version \
+            --application-name "${EB_APPLICATION_NAME}" \
+            --version-label "release-${GITHUB_RUN_ID}" \
+            --source-bundle \
+              "S3Bucket=${EB_DEPLOYMENT_BUCKET},S3Key=deployments/${GITHUB_RUN_ID}.zip" \
+            --process
+
+      - name: Deploy to Elastic Beanstalk
+        env:
+          EB_APPLICATION_NAME: ${{ secrets.EB_APPLICATION_NAME }}
+          EB_ENVIRONMENT_NAME: ${{ secrets.EB_ENVIRONMENT_NAME }}
+        run: |
+          aws elasticbeanstalk update-environment \
+            --application-name "${EB_APPLICATION_NAME}" \
+            --environment-name "${EB_ENVIRONMENT_NAME}" \
+            --version-label "release-${GITHUB_RUN_ID}"
+
+      - name: Wait for Deployment
+        env:
+          EB_APPLICATION_NAME: ${{ secrets.EB_APPLICATION_NAME }}
+          EB_ENVIRONMENT_NAME: ${{ secrets.EB_ENVIRONMENT_NAME }}
+        run: |
+          aws elasticbeanstalk wait environment-updated \
+            --application-name "${EB_APPLICATION_NAME}" \
+            --environment-name "${EB_ENVIRONMENT_NAME}"
+
+      - name: Deployment Successful
+        run: echo "Backend deployed successfully!"

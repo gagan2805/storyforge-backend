@@ -134,6 +134,36 @@ Alternatively:
 python -m django runserver --settings=app.config
 ```
 
+## Deploying to AWS Elastic Beanstalk
+
+The GitHub Actions workflow in `.github/workflows/backend-deploy.yml` runs the
+Django test suite and deploys the `main` branch (or a manually dispatched run)
+to an existing Elastic Beanstalk environment using the Python 3.11 platform.
+The deployment bundle contains the application and model checkpoint, but not
+the local SQLite database or notebook/training files.
+
+Configure these repository secrets in **Settings → Secrets and variables →
+Actions**:
+
+| Secret | Value |
+|--------|-------|
+| `AWS_ACCESS_KEY_ID` | IAM access key ID for the deployment identity |
+| `AWS_SECRET_ACCESS_KEY` | IAM secret access key for the deployment identity |
+| `AWS_REGION` | AWS region containing the bucket and environment |
+| `EB_DEPLOYMENT_BUCKET` | S3 bucket for deployment bundles |
+| `EB_APPLICATION_NAME` | Elastic Beanstalk application name |
+| `EB_ENVIRONMENT_NAME` | Elastic Beanstalk environment name |
+
+The IAM identity needs permission to upload to the deployment bucket and to
+create application versions and update/describe the target Elastic Beanstalk
+environment. Configure the environment's Django variables in Elastic
+Beanstalk, including a strong `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`
+containing the environment's hostname, and any production CORS origins.
+
+The `Procfile` runs migrations before starting Gunicorn. The app currently
+uses SQLite, which is not durable or shared across Elastic Beanstalk instances;
+use a managed database such as Amazon RDS before relying on production data.
+
 ---
 
 ## Testing the Endpoints
@@ -232,7 +262,8 @@ python -m django test tests --settings=app.config
 
 - [ ] PostgreSQL / database persistence for generated stories
 - [ ] User authentication
-- [ ] Docker + production deployment
+- [x] GitHub Actions + AWS Elastic Beanstalk deployment
+- [ ] Production database (for example, Amazon RDS)
 - [ ] Background task queue (Celery) for long generation requests
 - [ ] Streaming response support
 - [ ] Next.js frontend integration
